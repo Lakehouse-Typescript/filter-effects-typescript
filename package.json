@@ -2,6 +2,22 @@
   "name": "filter-effects-typescript",
   "version": "0.1.0",
   "description": "CSS filter chains, alpha-aware blur and drop shadows for RGBA images in TypeScript.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lakehouse-Typescript/filter-effects-typescript.git"
+  },
+  "homepage": "https://github.com/Lakehouse-Typescript/filter-effects-typescript#readme",
+  "bugs": {
+    "url": "https://github.com/Lakehouse-Typescript/filter-effects-typescript/issues"
+  },
+  "keywords": [
+    "css",
+    "filters",
+    "image-processing",
+    "blur",
+    "drop-shadow",
+    "typescript"
+  ],
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
@@ -21,6 +37,7 @@
     "dist",
     "examples",
     "README.md",
+    "FEATURES.md",
     "LICENSE"
   ],
   "scripts": {
