@@ -175,3 +175,84 @@ test("shadow masks and chained effects retain intermediate pixels beyond the vie
     for (let x = 0; x < 12; x++) assert.deepEqual(pixel(cropped, x, y), pixel(padded, x + 14, y + 14))
   assert.throws(() => applyFilter(edge, "drop-shadow(-100000000px 0) drop-shadow(100000000px 0)"), RangeError)
 })
+
+test("modern HSL shadow channels use the same 0 to 100 scale with or without percentages", () => {
+  const ink = (color) => parseFilter("drop-shadow(4px 0 " + color + ")").operations[0].color
+  const blue = [0, 127.5, 255, 127.5]
+  assert.deepEqual(ink("hsl(210 100 50 / 50%)"), blue)
+  assert.deepEqual(ink("hsla(210deg 100% 50 / .5)"), blue)
+  assert.deepEqual(ink("hsla(210, 100%, 50%, .5)"), blue)
+  assert.deepEqual(ink("hsl(0 0 0.5)"), ink("hsl(0 0% 0.5%)"))
+  assert.deepEqual(ink("rgb(0 50% 255 / .5)"), blue)
+  for (const invalid of [
+    "hsl(210, 100, 50)",
+    "hsl(210, 100%, 50% / .5)",
+    "rgb(0, 50%, 255)",
+    "rgba(0 100 255 .5)",
+    "rgb(0 / 0 0)",
+    "hsl(120 50% 40% / 50% / 20%)",
+  ])
+    assert.throws(() => ink(invalid), SyntaxError, invalid)
+})
+
+test("successive subpixel masks have room to return from each side of a crop", () => {
+  for (const [x, y] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    const part = (sign, color) =>
+      ("drop-shadow(" + sign * x * 0.1 + "px " + sign * y * 0.1 + "px " + color + ") ").repeat(3)
+    const chain = parseFilter(part(1, "red") + part(-1, "blue"))
+    const inner = square(3, 3, 1 + x, 1 + y)
+    const outer = square(19, 19, 9 + x, 9 + y)
+    for (const source of [inner, outer])
+      for (let i = 3; i < source.data.length; i += 4) if (source.data[i]) source.data[i] = 5
+    const cropped = chain.apply(inner, 2)
+    const padded = chain.apply(outer, 2)
+    for (let row = 0; row < 3; row++)
+      for (let col = 0; col < 3; col++)
+        assert.deepEqual(pixel(cropped, col, row), pixel(padded, col + 8, row + 8))
+  }
+})
+
+test("scaled outsets cover every texel touched by fractional shadow chains", () => {
+  const program = parseFilter("drop-shadow(.5px 0 red) ".repeat(4))
+  assert.equal(program.outsets.right, 4)
+  assert.equal(program.pixelOutsets(), program.outsets)
+  for (const [scale, right] of [
+    [0.5, 4],
+    [1, 4],
+    [2, 4],
+    [3, 8],
+  ]) {
+    const outsets = program.pixelOutsets(scale)
+    assert.ok(Object.isFrozen(outsets))
+    assert.deepEqual(outsets, { left: 0, top: 0, bottom: 0, right })
+    const output = program.apply(square(12, 1, 0, 0), scale)
+    assert(pixel(output, right)[3] > 0)
+    assert.equal(pixel(output, right + 1)[3], 0)
+  }
+  assert.deepEqual(parseFilter("drop-shadow(-.3px .7px)").pixelOutsets(2), {
+    left: 1,
+    right: 0,
+    top: 0,
+    bottom: 2,
+  })
+  assert.equal(parseFilter("drop-shadow(400px 0 transparent)").outsets.right, 0)
+  for (const scale of [-1, 0, NaN, Infinity]) assert.throws(() => program.pixelOutsets(scale), RangeError)
+})
+
+test("reused per-channel filters retain intermediate clamps and round once", () => {
+  const source = { width: 256, height: 2, data: new Uint8ClampedArray(2048) }
+  for (let i = 0; i < 512; i++)
+    source.data.set([i % 256, 255 - (i % 256), (61 * i) % 256, (37 * i) % 256], 4 * i)
+  const clamp = (v) => Math.min(255, Math.max(0, v))
+  const channel = (n) =>
+    Math.round(clamp(clamp(clamp(n * 1.65) * 0.3 + 255 * 0.35) * 2.5 + 127.5 * (1 - 2.5)))
+  const expected = source.data.map((v, i) => (i % 4 === 3 ? Math.round(v * 0.6) : channel(v)))
+  const program = parseFilter("brightness(165%) opacity(60%) invert(35%) contrast(250%)")
+  assert.deepEqual(program.apply(source).data, expected)
+  assert.deepEqual(program.applyInPlace(source).data, expected)
+})

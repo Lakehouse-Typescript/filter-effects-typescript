@@ -55,12 +55,15 @@ function workspace(stages: readonly Stage[], scale: number) {
     let before = 0,
       after = 0,
       extra = 0
-    for (const step of steps) after += Math.max(0, step.radius - direction * step[axis])
+    // Each bilinear shift can touch the next whole texel. Round the support
+    // of each stage before adding it to the preceding or remaining reach.
+    for (const step of steps) after += Math.max(0, step.radius - Math.floor(direction * step[axis]))
     for (const step of steps) {
       const delta = direction * step[axis]
-      after -= Math.max(0, step.radius - delta)
-      extra = Math.max(extra, Math.min(before + step.radius, after + Math.max(0, -delta)))
-      before += Math.max(0, step.radius + delta)
+      const reverse = -Math.floor(delta)
+      after -= Math.max(0, step.radius + reverse)
+      extra = Math.max(extra, Math.min(before + step.radius, after + Math.max(0, reverse)))
+      before += Math.max(0, step.radius + Math.ceil(delta))
     }
     return Math.ceil(extra)
   }
@@ -77,6 +80,11 @@ export class FilterProgram {
     this.outsets = outsetsOf(this.operations)
     this.#stages = stages(this.operations)
     Object.freeze(this)
+  }
+  /** Whole-pixel transparent margins at the same scale used for rendering. */
+  pixelOutsets(scale = 1): Outsets {
+    if (!(scale > 0 && Number.isFinite(scale))) throw new RangeError("Expected a positive pixel scale")
+    return scale === 1 ? this.outsets : outsetsOf(this.operations, scale)
   }
   /** Return an independent straight-alpha image, keeping the original dimensions. */
   apply(source: PixelSource, scale = 1): PixelImage {
@@ -114,7 +122,7 @@ export class FilterProgram {
     for (const stage of this.#stages) {
       switch (stage.type) {
         case "color":
-          applyColors(data, stage.matrices, stage.alpha)
+          applyColors(data, stage)
           break
         case "blur":
           blur(data, width, height, stage.sigma * scale)

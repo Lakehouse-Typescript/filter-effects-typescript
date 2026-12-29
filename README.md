@@ -1,18 +1,18 @@
-# Filter Effects TypeScript — Apply CSS filters to RGBA images
+# Filter Effects TypeScript
 
-Apply CSS filters to straight-alpha sRGB pixels in TypeScript. Parse a chain once and reuse it across images, frames or rendering layers. The library works with typed arrays and runs entirely on the CPU.
+Apply a chain of CSS filters to RGBA images in TypeScript. Parse the chain once and reuse it for every frame or layer. The filters run on the CPU and take typed arrays of straight-alpha sRGB pixels.
 
 Node.js 20+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/filter-effects-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ![A circular lighthouse scene in its original colors, sepia, hue rotation and grayscale](examples/filters.png)
 
-The [example](examples/filters.mjs) draws the same lighthouse four times. From left to right, it uses the original colors, `sepia(85%)`, `hue-rotate(145deg)` and `grayscale(1)`. Each scene gets a soft shadow from its alpha mask.
+The [lighthouse](examples/filters.mjs) appears in its original colors, then with `sepia(85%)`, `hue-rotate(145deg)` and `grayscale(1)`. Each scene casts a soft shadow shaped by its alpha mask.
 
 <a id="run-from-source"></a>
 
 ## Quick start
 
-Run the [lighthouse example](examples/filters.mjs) from the repository root. The demo writes `build/filters.png`. To choose another path, pass it after `npm run demo --`.
+Run these commands from the repository root to test the filters, render the [lighthouse example](examples/filters.mjs) and verify the package.
 
 ```sh
 npm ci
@@ -21,7 +21,11 @@ npm run demo
 npm run test:package
 ```
 
+Open `build/filters.png` to compare the four scenes. To choose another output path, pass it after `npm run demo --`.
+
 ## Filter an image
+
+Give a red pixel a blue shadow, then convert both pixels to grayscale.
 
 ```ts
 import { applyFilter, parseFilter } from "filter-effects-typescript"
@@ -39,18 +43,20 @@ const result = effect.apply(source)
 const lighter = applyFilter(result, "brightness(125%)")
 ```
 
-The declaration order matters. Here `grayscale(1)` applies to both the original red pixel and the new blue shadow. Move it before `drop-shadow()` to keep the shadow blue.
+Filters run from left to right. Here `grayscale(1)` affects both the red pixel and its shadow. Move it before `drop-shadow()` to keep the shadow blue.
 
 - `applyFilter(image, filter, scale = 1)` accepts a CSS string or a compiled `FilterProgram`.
 - `parseFilter(css, context?)` and `new FilterProgram(css, context?)` produce a reusable program with immutable `operations` and `outsets`.
 - `program.apply(image, scale = 1)` returns a fresh `PixelImage` with the input dimensions and a `Uint8ClampedArray`.
 - `program.applyInPlace(image, scale = 1)` writes back to the same clamped array and returns the provided image. An `ImageData` object from Canvas 2D fits this interface directly.
 
-A `PixelSource` has integer `width` and `height` plus a `Uint8Array` or `Uint8ClampedArray` containing four bytes per pixel in RGBA order, left to right and top to bottom. Use a positive `scale` for the number of image pixels per CSS pixel. For example, `blur(2px)` at scale 2 uses a standard deviation of four image pixels.
+A `PixelSource` has integer `width` and `height` values and a `Uint8Array` or `Uint8ClampedArray` of pixel data. Store four bytes per pixel in RGBA order, left to right and top to bottom.
+
+Set `scale` to the number of image pixels per CSS pixel. It must be positive. At scale 2, `blur(2px)` has a standard deviation of four image pixels.
 
 ## CSS functions
 
-The parser follows the function syntax in [Filter Effects Module Level 1](https://www.w3.org/TR/filter-effects-1/). Use `none` for a pass through.
+The parser follows the function syntax in [Filter Effects Module Level 1](https://www.w3.org/TR/filter-effects-1/). Use `none` to keep the original pixels.
 
 | Function                                  | Arguments                                                    | Example                                        |
 | ----------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------- |
@@ -60,7 +66,9 @@ The parser follows the function syntax in [Filter Effects Module Level 1](https:
 | `blur`                                    | Nonnegative standard deviation                               | `blur(2.5px)`                                  |
 | `drop-shadow`                             | Horizontal and vertical offsets with optional blur and color | `drop-shadow(4px 2px 3px rgb(15 40 70 / 50%))` |
 
-The default amount is one for color and opacity functions. Empty `blur()` and `hue-rotate()` use zero. Shadow colors accept named colors, hex, RGB, HSL, `transparent` and `currentColor`. Set `currentColor` on the context to supply the target color, which defaults to black. Absolute CSS lengths resolve directly. A length callback can add document-specific units and expressions.
+Color and opacity functions default to one. Empty `blur()` and `hue-rotate()` use zero.
+
+Shadows accept named colors, hex, RGB, HSL, `transparent` and `currentColor`. Set `currentColor` in the context to override the default black. The parser resolves absolute CSS lengths directly. Use a `length` callback for document-specific units and expressions.
 
 ```ts
 const shadow = parseFilter("drop-shadow(1em 0 2px)", {
@@ -74,7 +82,9 @@ Chain up to 256 CSS functions. The parser reports malformed declarations and `ur
 
 ## Edges and precision
 
-For the complete outer shadow, place the artwork on a transparent image with space around it. Each side needs `Math.ceil(program.outsets[side] * scale)` pixels of padding. The filter preserves the input dimensions and retains intermediate pixels that can return to the image through a later effect. Allow up to 32 Mi pixels each for the source and intermediate images. The library reports dimensions, workspace sizes or scales outside the accepted range with `RangeError`.
+The output keeps the input dimensions. To show the full shadow, place your artwork on a transparent background and add `Math.ceil(program.outsets[side] * scale)` pixels of padding on each side.
+
+The filter keeps intermediate pixels that a later effect can bring back into view. The source and each intermediate image can hold up to 32 Mi pixels. Dimensions, workspace sizes and scales outside the supported range raise `RangeError`.
 
 Adjacent color operations run in one pass with clamping after each function. Blur uses three separable sliding box convolutions to approximate a Gaussian with transparent edges. Premultiplied color keeps translucent edges clean. Shadows use bilinear sampling for fractional offsets.
 

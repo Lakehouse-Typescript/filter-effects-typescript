@@ -10,4 +10,6 @@
 
 ## Keep the edges visible
 
-Use `program.outsets` to [plan transparent padding](README.md#edges-and-precision) around the artwork. Set the pixel scale to match the output resolution. Choose `apply` for a fresh result or `applyInPlace` to update a writable Canvas `ImageData` buffer.
+Use `program.outsets` to [plan transparent padding](README.md#edges-and-precision) at scale 1. For a high-resolution preview, use `program.pixelOutsets(scale)` and pass the same scale to `apply` or `applyInPlace`. The margins include the full reach of each fractional shadow in output pixels.
+
+Modern shadow colors accept both `hsl(210 100 50 / 50%)` and `hsl(210 100% 50% / 50%)`. Reuse the program across frames to share the channel lookup table for brightness, contrast and inversion.

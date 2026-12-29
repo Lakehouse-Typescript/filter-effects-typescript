@@ -18,6 +18,8 @@ const input: PixelSource = {
 const context: FilterContext = { currentColor: "#368", length: (token) => (token === "1em" ? 2 : NaN) }
 const program: FilterProgram = parseFilter("drop-shadow(1em 0) invert()", context)
 const margins: Outsets = program.outsets
+const scaled: Outsets = program.pixelOutsets(2)
+if (scaled.right !== 4) throw Error("Expected a four-pixel offset at double scale")
 const first: FilterOperation = program.operations[0]
 if (first.type !== "drop-shadow" || margins.right !== 2) throw Error("Expected a two-pixel offset")
 const color: RGBA = first.color

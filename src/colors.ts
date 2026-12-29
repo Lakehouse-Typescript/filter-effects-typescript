@@ -59,9 +59,14 @@ function matrix({ type, amount: s }: ColorOperation): Matrix {
     }
   }
 }
-export type Stage =
-  | { type: "color"; matrices: Matrix[]; alpha: number }
-  | Extract<FilterOperation, { type: "blur" | "drop-shadow" }>
+interface ColorStage {
+  type: "color"
+  matrices: Matrix[]
+  alpha: number
+  independent: boolean
+  table?: Uint8Array
+}
+export type Stage = ColorStage | Extract<FilterOperation, { type: "blur" | "drop-shadow" }>
 export function stages(operations: readonly FilterOperation[]) {
   const result: Stage[] = []
   let group: Extract<Stage, { type: "color" }> | undefined
@@ -72,17 +77,47 @@ export function stages(operations: readonly FilterOperation[]) {
       group = undefined
     } else {
       if (!group) {
-        group = { type: "color", matrices: [], alpha: 1 }
+        group = { type: "color", matrices: [], alpha: 1, independent: true }
         result.push(group)
       }
       if (op.type === "opacity") group.alpha *= op.amount
-      else group.matrices.push(matrix(op))
+      else {
+        if (op.type !== "brightness" && op.type !== "contrast" && op.type !== "invert")
+          group.independent = false
+        group.matrices.push(matrix(op))
+      }
     }
   }
   return result
 }
 const clamp = (n: number) => Math.min(255, Math.max(0, n))
-export function applyColors(data: Uint8ClampedArray, matrices: Matrix[], alpha: number) {
+// These functions use the same diagonal and bias on all three channels.
+// Build the table at most once per program, retaining every intermediate clamp.
+function channelTable(matrices: Matrix[]) {
+  const table = new Uint8Array(256)
+  for (let i = 0; i < 256; i++) {
+    let value = i
+    for (const m of matrices) value = clamp(value * m[0] + m[3])
+    table[i] = Math.round(value)
+  }
+  return table
+}
+export function applyColors(data: Uint8ClampedArray, stage: ColorStage) {
+  const { matrices, alpha } = stage
+  if (!matrices.length) {
+    if (alpha !== 1) for (let i = 3; i < data.length; i += 4) data[i] = Math.round(data[i] * alpha)
+    return
+  }
+  if (stage.independent && (stage.table || data.length >= 1024)) {
+    const table = (stage.table ??= channelTable(matrices))
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = table[data[i]]
+      data[i + 1] = table[data[i + 1]]
+      data[i + 2] = table[data[i + 2]]
+      if (alpha !== 1) data[i + 3] = Math.round(data[i + 3] * alpha)
+    }
+    return
+  }
   for (let i = 0; i < data.length; i += 4) {
     let r = data[i],
       g = data[i + 1],

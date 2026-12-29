@@ -82,16 +82,24 @@ function color(value: string): RGBA {
   }
   const m = /^(rgb|hsl)a?\((.*)\)$/s.exec(value)
   if (!m) return fail(value)
-  const parts = m[2].trim().split(/\s*[,/]\s*|\s+/)
-  if (parts.length < 3 || parts.length > 4) return fail(value)
-  const alpha = 255 * clamp(number(parts[3] ?? "1"))
+  const legacy = m[2].includes(",")
+  const args = m[2].trim().split(legacy ? /\s*,\s*/ : /\s*\/\s*/)
+  const parts = legacy ? args.slice(0, 3) : args[0].split(/\s+/)
+  if (parts.length !== 3 || args.length > (legacy ? 4 : 2)) return fail(value)
+  const alpha = 255 * clamp(number(args[legacy ? 3 : 1] ?? "1"))
   if (m[1] === "rgb") {
+    if (legacy && parts.some((s) => s.endsWith("%") !== parts[0].endsWith("%"))) return fail(value)
     const channel = (s: string) => clamp(number(s) * (s.endsWith("%") ? 255 : 1), 255)
     return [channel(parts[0]), channel(parts[1]), channel(parts[2]), alpha]
   }
+  function percentage(s: string) {
+    if (s.endsWith("%")) return clamp(number(s))
+    if (legacy) return fail(value)
+    return clamp(number(s) / 100)
+  }
   const h = angle(parts[0], true),
-    s = clamp(number(parts[1])),
-    l = clamp(number(parts[2]))
+    s = percentage(parts[1]),
+    l = percentage(parts[2])
   const rgb = (n: number) => {
     const k = (((n + h / 30) % 12) + 12) % 12
     return 255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))
@@ -185,21 +193,22 @@ export function parseOperations(input: string, context: FilterContext): readonly
   return Object.freeze(result)
 }
 
-/** Conservative transparent margins in CSS pixels for the entire chain. */
-export function outsetsOf(operations: readonly FilterOperation[]): Outsets {
+/** Each bilinear shadow may reach a whole pixel past its integer offset. */
+export function outsetsOf(operations: readonly FilterOperation[], scale = 1): Outsets {
   let left = 0,
     top = 0,
     right = 0,
     bottom = 0
   for (const op of operations) {
     if (op.type !== "blur" && op.type !== "drop-shadow") continue
-    const extent = Math.ceil(3 * op.sigma)
-    const x = op.type === "drop-shadow" ? op.x : 0,
-      y = op.type === "drop-shadow" ? op.y : 0
-    left += Math.max(0, extent - x)
-    right += Math.max(0, extent + x)
-    top += Math.max(0, extent - y)
-    bottom += Math.max(0, extent + y)
+    if (op.type === "drop-shadow" && !op.color[3]) continue
+    const extent = Math.ceil(3 * op.sigma * scale)
+    const x = op.type === "drop-shadow" ? op.x * scale : 0,
+      y = op.type === "drop-shadow" ? op.y * scale : 0
+    left += Math.max(0, extent - Math.floor(x))
+    right += Math.max(0, extent + Math.ceil(x))
+    top += Math.max(0, extent - Math.floor(y))
+    bottom += Math.max(0, extent + Math.ceil(y))
   }
   if (![left, right, top, bottom].every(Number.isFinite)) throw new RangeError("Filter extent is too large")
   return Object.freeze({ left, right, top, bottom })
