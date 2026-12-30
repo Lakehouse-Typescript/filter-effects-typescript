@@ -2,7 +2,7 @@
 
 Apply a chain of CSS filters to RGBA images in TypeScript. Parse the chain once and reuse it for every frame or layer. The filters run on the CPU and take typed arrays of straight-alpha sRGB pixels.
 
-Node.js 20+ · [Quick start](#quick-start) · [Features](https://github.com/Lakehouse-Typescript/filter-effects-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 20+ · [Quick start](#quick-start) · [Next step](#check-the-order-of-filters) · [Features](https://github.com/Lakehouse-Typescript/filter-effects-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ![A circular lighthouse scene in its original colors, sepia, hue rotation and grayscale](examples/filters.png)
 
@@ -87,6 +87,10 @@ The output keeps the input dimensions. To show the full shadow, place your artwo
 The filter keeps intermediate pixels that a later effect can bring back into view. The source and each intermediate image can hold up to 32 Mi pixels. Dimensions, workspace sizes and scales outside the supported range raise `RangeError`.
 
 Adjacent color operations run in one pass with clamping after each function. Blur uses three separable sliding box convolutions to approximate a Gaussian with transparent edges. Premultiplied color keeps translucent edges clean. Shadows use bilinear sampling for fractional offsets.
+
+## Check the order of filters
+
+Render the same lighthouse with brightness applied before contrast, then reverse the two filters. Compare the highlight colors in both images. The [pixel exchange example](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs/blob/main/docs/guides/independent-packages.md#exchange-rgba-frames) shows how to pass the RGBA buffer between tools.
 
 ## Verification
 
