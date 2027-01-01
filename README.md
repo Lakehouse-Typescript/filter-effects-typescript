@@ -2,7 +2,7 @@
 
 Apply a chain of CSS filters to RGBA images in TypeScript. Parse the chain once and reuse it for every frame or layer. The filters run on the CPU and take typed arrays of straight-alpha sRGB pixels.
 
-Node.js 20+ · [Quick start](#quick-start) · [Next step](#check-the-order-of-filters) · [Features](https://github.com/Lakehouse-Typescript/filter-effects-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
+Node.js 20+ · [Quick start](#quick-start) · [Install from source](#install-from-source) · [Next step](#check-the-order-of-filters) · [Features](https://github.com/Lakehouse-Typescript/filter-effects-typescript/blob/main/FEATURES.md) · [Ecosystem](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs) · [Apache 2.0](LICENSE)
 
 ![A circular lighthouse scene in its original colors, sepia, hue rotation and grayscale](examples/filters.png)
 
@@ -91,6 +91,18 @@ Adjacent color operations run in one pass with clamping after each function. Blu
 ## Check the order of filters
 
 Render the same lighthouse with brightness applied before contrast, then reverse the two filters. Compare the highlight colors in both images. The [pixel exchange example](https://github.com/Lakehouse-Typescript/lakehouse-ecosystem-docs/blob/main/docs/guides/independent-packages.md#exchange-rgba-frames) shows how to pass the RGBA buffer between tools.
+
+## Install from source
+
+From the repository root, install this checkout in a temporary project. The last command imports `applyFilter` from the archive and prints its name.
+
+```sh
+npm install
+app=$(mktemp -d)
+npm pack --silent --pack-destination "$app"
+npm --prefix "$app" install "$app"/*.tgz
+(cd "$app" && node --input-type=module -e "import { applyFilter } from 'filter-effects-typescript'; console.log(applyFilter.name)")
+```
 
 ## Verification
 

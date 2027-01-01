@@ -94,7 +94,7 @@ export class FilterProgram {
     return image
   }
   /** Process a writable, exclusively owned image. */
-  applyInPlace(image: PixelImage, scale = 1) {
+  applyInPlace<Image extends PixelImage>(image: Image, scale = 1): Image {
     validate(image, scale)
     if (!(image.data instanceof Uint8ClampedArray)) throw new TypeError("Expected a clamped pixel array")
     this.#run(image, scale)

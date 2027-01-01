@@ -28,3 +28,8 @@ if (image.data[8] !== 255 - color[0] || image.data[11] !== 255) throw Error("Exp
 if (new FilterProgram("opacity(.5)").applyInPlace(image) !== image || image.data[3] !== 128)
   throw Error("Expected in-place opacity")
 if (input.data[3] !== 255) throw Error("Original image changed")
+const layer = { ...image, name: "overlay" }
+const filtered: typeof layer = program.applyInPlace(layer)
+if (filtered !== layer || filtered.name !== "overlay") {
+  throw Error("Expected the same layer")
+}
