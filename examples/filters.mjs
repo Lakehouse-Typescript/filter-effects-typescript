@@ -1,3 +1,5 @@
+// Run `npm run demo` from the repository root.
+
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, resolve } from "node:path"
 import { encode } from "fast-png"

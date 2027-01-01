@@ -1,5 +1,7 @@
 # Filter Effects TypeScript features
 
+[Project overview](README.md) · [Quick start](README.md#quick-start)
+
 [Run the lighthouse demo](README.md#quick-start) with `npm run demo`. Compare the original, sepia, hue-rotated and grayscale scenes in `build/filters.png`. The [example](examples/filters.mjs) draws each shadow from the same alpha mask.
 
 ## Choose an effect
